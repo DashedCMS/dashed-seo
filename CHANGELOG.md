@@ -1,5 +1,9 @@
 # Changelog
 
+## v4.12.1 - 2026-12-01
+
+- Ontbrekende Engelse vertalingen aangevuld (115 teksten).
+
 ## v4.12.0 - 2026-12-01
 
 - `SeoTextQuality` toetst AI-voorstellen voor meta title en description op lengte, zoekwoord uit Search Console, lange streepjes en merkregels per site (`seo_brand_name`, `seo_brand_forbidden_words`, `seo_brand_rules`). Een afgekeurd voorstel krijgt een herkansing; blijven er meldingen over, dan wordt het nooit vanzelf doorgevoerd.
