@@ -29,6 +29,8 @@ class SiteAuditFix extends Model
         'after' => 'array',
         'applied_at' => 'datetime',
         'reverted_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'quality_notes' => 'array',
     ];
 
     public function audit(): BelongsTo
@@ -39,6 +41,31 @@ class SiteAuditFix extends Model
     public function page(): BelongsTo
     {
         return $this->belongsTo(SiteAuditPage::class, 'page_id');
+    }
+
+    /**
+     * Afwijzen, met wie, wanneer en eventueel waarom. Alleen een wachtend
+     * voorstel; een al doorgevoerd voorstel draai je terug, niet af.
+     */
+    public function reject(?int $userId = null, ?string $reason = null): bool
+    {
+        if ($this->status !== self::STATUS_PENDING) {
+            return false;
+        }
+
+        $reason = trim((string) $reason);
+
+        return $this->update([
+            'status' => self::STATUS_REJECTED,
+            'rejected_at' => now(),
+            'rejected_by' => $userId,
+            'rejection_reason' => $reason === '' ? null : mb_substr($reason, 0, 1000),
+        ]);
+    }
+
+    public function hasQualityNotes(): bool
+    {
+        return ! empty($this->quality_notes);
     }
 
     public function subject(): MorphTo

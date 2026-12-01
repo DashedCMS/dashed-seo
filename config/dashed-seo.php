@@ -70,6 +70,15 @@ return [
         'max_redirect_hops' => 2,
     ],
 
+    /*
+     * Kwaliteitscontrole op AI-teksten (SeoTextQuality). De lengtegrenzen van
+     * titel en omschrijving komen uit de drempels hierboven; de scan kent geen
+     * ondergrens voor de omschrijving, die staat daarom hier.
+     */
+    'quality' => [
+        'description_min' => 70,
+    ],
+
     'weights' => [
         'error' => 10,
         'warning' => 3,

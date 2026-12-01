@@ -19,6 +19,14 @@ final class FixProposal
         public readonly array $before,
         public readonly array $after,
         public readonly string $summary,
+        /**
+         * Meldingen van SeoTextQuality bij een AI-tekst die na een herkansing
+         * nog niet aan alle regels voldoet. Leeg is in orde. Een voorstel met
+         * meldingen wordt nooit vanzelf doorgevoerd.
+         *
+         * @var array<int, string>
+         */
+        public readonly array $qualityNotes = [],
     ) {
     }
 }

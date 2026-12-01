@@ -11,6 +11,7 @@ use Filament\Schemas\Schema;
 use Dashed\DashedCore\Classes\Sites;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Tabs;
 use Dashed\DashedSeo\SeoCheckRegistry;
 use Dashed\DashedSeo\SeoFixerRegistry;
@@ -58,6 +59,9 @@ class DashedSeoSettingsPage extends Page
         ];
     }
 
+    /** De merkregels van SeoTextQuality, per site. */
+    protected const BRAND_KEYS = ['seo_brand_name', 'seo_brand_forbidden_words', 'seo_brand_rules'];
+
     public function mount(): void
     {
         $formData = [];
@@ -77,6 +81,10 @@ class DashedSeoSettingsPage extends Page
 
             $formData["site_audit_fixes_enabled_{$site['id']}"] = FixSettings::enabled($site['id']);
             $formData["site_audit_fix_ai_limit_{$site['id']}"] = FixSettings::aiLimit($site['id']);
+
+            foreach (self::BRAND_KEYS as $key) {
+                $formData["{$key}_{$site['id']}"] = Customsetting::get($key, $site['id']);
+            }
 
             foreach (app(SeoFixerRegistry::class)->checkKeys() as $checkKey) {
                 $formData["site_audit_fix_mode_{$checkKey}_{$site['id']}"] = FixSettings::modeFor($checkKey, $site['id']);
@@ -174,6 +182,25 @@ class DashedSeoSettingsPage extends Page
                         ], $this->fixModeFields($id)))
                         ->columns(1)
                         ->columnSpanFull(),
+                    Section::make(__('Merkregels voor AI-teksten'))
+                        ->description(__('Geldt voor de meta titles en descriptions die de AI voorstelt. Leeg betekent geen extra regels.'))
+                        ->collapsed()
+                        ->schema([
+                            TextInput::make("seo_brand_name_{$id}")
+                                ->label(__('Merknaam'))
+                                ->helperText(__('Zoals hij geschreven hoort te worden. Een voorstel met de merknaam in een andere schrijfwijze krijgt een melding.'))
+                                ->maxLength(100),
+                            Textarea::make("seo_brand_forbidden_words_{$id}")
+                                ->label(__('Verboden woorden'))
+                                ->helperText(__('Een woord of zin per regel. Een voorstel waar er een in staat krijgt een melding.'))
+                                ->rows(3),
+                            Textarea::make("seo_brand_rules_{$id}")
+                                ->label(__('Overige aanwijzingen'))
+                                ->helperText(__('Vrije tekst voor de AI, bijvoorbeeld over toon of aanspreekvorm. Wordt niet automatisch gecontroleerd.'))
+                                ->rows(3),
+                        ])
+                        ->columns(1)
+                        ->columnSpanFull(),
                 ])
                 ->columns(2);
         }
@@ -252,6 +279,10 @@ class DashedSeoSettingsPage extends Page
                     $formState["site_audit_threshold_{$key}_{$id}"] ?? null,
                     $id
                 );
+            }
+
+            foreach (self::BRAND_KEYS as $key) {
+                Customsetting::set($key, $formState["{$key}_{$id}"] ?? null, $id);
             }
 
             Customsetting::set('site_audit_fixes_enabled', $formState["site_audit_fixes_enabled_{$id}"] ?? false, $id);

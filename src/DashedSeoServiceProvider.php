@@ -40,6 +40,7 @@ class DashedSeoServiceProvider extends PackageServiceProvider
                 '2026_11_19_000013_create_search_console_rows_table',
                 '2026_11_19_000014_create_pagespeed_measurements_table',
                 '2026_11_19_000015_add_indexes_to_pagespeed_measurements_table',
+                '2026_11_30_000016_add_quality_and_rejection_to_site_audit_fixes_table',
             ])
             ->runsMigrations()
             ->hasViews()

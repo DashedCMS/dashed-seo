@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Dashed\DashedSeo\Fixes\Meta;
 
-use Dashed\DashedAi\Facades\Ai;
 use Dashed\DashedSeo\Fixes\BaseFixer;
 use Dashed\DashedSeo\Fixes\FixProposal;
+use Dashed\DashedSeo\Quality\SeoTextQuality;
 use Dashed\DashedSeo\Models\SiteAuditFinding;
 
 /**
@@ -15,6 +15,8 @@ use Dashed\DashedSeo\Models\SiteAuditFinding;
  */
 class MetaTitleFixer extends BaseFixer
 {
+    use WritesCheckedText;
+
     /**
      * Metadata kapt bij elke opslag af op 70 tekens zonder beletselteken (zie
      * Metadata::booted() in dashed-core). Een langer antwoord komt dus als
@@ -63,22 +65,35 @@ class MetaTitleFixer extends BaseFixer
         // Geen em-dashes, geen AI-cliches: die huisstijlregels zet
         // AiProvider::buildSystemPrompt() zelf voor elke aanroep, tenzij
         // disable_brand_rules wordt meegegeven. Niet hier herhalen, anders
-        // lopen de twee teksten op den duur uit elkaar.
-        $this->countAiCall();
+        // lopen de twee teksten op den duur uit elkaar. SeoTextQuality toetst
+        // het antwoord daarna nog wel mechanisch op streepjes.
+        $siteId = $this->siteId($finding);
+        $oud = (string) $model->metadata()->first()?->getTranslation('title', $locale);
+        $keyword = $this->keywordFor($finding, $siteId);
 
-        $antwoord = Ai::json($this->prompt($context), ['system' => $this->system()]);
-        $titel = trim((string) ($antwoord['title'] ?? ''));
+        // Te lang voor Metadata telt als onbruikbaar en niet als iets om af
+        // te kappen: wat voorgesteld en goedgekeurd wordt moet dezelfde tekst
+        // zijn als wat er op de site komt te staan. Wat daarbinnen nog niet
+        // aan SeoTextQuality voldoet krijgt een herkansing en anders de
+        // meldingen mee naar het goedkeurscherm.
+        $resultaat = $this->writeCheckedText(
+            $this->prompt($context, $siteId, $keyword),
+            $this->system(),
+            'title',
+            SeoTextQuality::FIELD_TITLE,
+            self::MAX_BREEDTE,
+            $siteId,
+            $keyword,
+            $oud,
+        );
 
-        // Te lang telt hier als onbruikbaar en niet als iets om af te kappen:
-        // wat voorgesteld en goedgekeurd wordt moet dezelfde tekst zijn als
-        // wat er op de site komt te staan. Bij de volgende scan komt de
-        // bevinding gewoon terug.
-        if ($titel === '' || mb_strwidth($titel, 'UTF-8') > self::MAX_BREEDTE) {
+        if ($resultaat === null) {
             return null;
         }
 
+        $titel = $resultaat['text'];
+
         $metadata = $model->metadata()->firstOrCreate([]);
-        $oud = (string) $metadata->getTranslation('title', $locale);
 
         if ($oud === $titel) {
             return null;
@@ -90,6 +105,7 @@ class MetaTitleFixer extends BaseFixer
             before: ['title' => $oud],
             after: ['title' => $titel],
             summary: __('Meta title: ":titel"', ['titel' => $titel]),
+            qualityNotes: $resultaat['notes'],
         );
     }
 
@@ -98,13 +114,21 @@ class MetaTitleFixer extends BaseFixer
         return 'Je schrijft meta titles voor een Nederlandse website. Antwoord uitsluitend met JSON in de vorm {"title": "..."}.';
     }
 
-    protected function prompt(string $context): string
+    protected function prompt(string $context, ?string $siteId = null, ?string $keyword = null): string
     {
-        // De grens van 60 tekens en niet 70: Metadata kapt bij opslaan af op
-        // 70, en dan wil je marge in plaats van een titel die er net langs
-        // schuurt.
-        return "Schrijf een meta title van maximaal 60 tekens voor deze pagina. "
-            . "Noem waar de pagina over gaat, gebruik geen aanhalingstekens en geen merknaam aan het eind.\n\n"
-            . "Pagina:\n" . $context;
+        // Een doel van hoogstens 60 tekens en niet 70: Metadata kapt bij
+        // opslaan af op 70, en dan wil je marge in plaats van een titel die er
+        // net langs schuurt. De ondergrens is die van de scan, anders meldt de
+        // volgende scan het voorstel als te kort.
+        [$min, $max] = SeoTextQuality::lengthBounds(SeoTextQuality::FIELD_TITLE, $siteId);
+        $doel = min(60, $max ?? 60);
+        $lengte = $min !== null && $min < $doel ? "van {$min} tot {$doel} tekens" : "van maximaal {$doel} tekens";
+
+        return $this->withExtraRules(
+            "Schrijf een meta title {$lengte} voor deze pagina. "
+            . "Noem waar de pagina over gaat, gebruik geen aanhalingstekens en geen merknaam aan het eind.",
+            $siteId,
+            $keyword,
+        ) . "\n\nPagina:\n" . $context;
     }
 }

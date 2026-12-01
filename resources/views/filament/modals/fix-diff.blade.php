@@ -26,6 +26,26 @@
 <div class="space-y-4 text-sm">
     <p class="text-gray-700 dark:text-gray-300">{{ $fix->summary }}</p>
 
+    @if (! empty($fix->quality_notes))
+        <div class="rounded-lg border border-warning-300 bg-warning-50 p-3 text-warning-800 dark:border-warning-500/40 dark:bg-warning-500/10 dark:text-warning-300">
+            <p class="font-semibold">{{ __('Let op, dit voorstel voldoet niet aan alle regels') }}</p>
+            <ul class="mt-1 list-disc ps-5">
+                @foreach ((array) $fix->quality_notes as $melding)
+                    <li>{{ $melding }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if ($fix->status === \Dashed\DashedSeo\Models\SiteAuditFix::STATUS_REJECTED && $fix->rejected_at)
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+            {{ __('Afgewezen op :moment.', ['moment' => $fix->rejected_at->format('d-m-Y H:i')]) }}
+            @if ($fix->rejection_reason)
+                {{ __('Reden: :reden', ['reden' => $fix->rejection_reason]) }}
+            @endif
+        </p>
+    @endif
+
     @if ($fix->locale)
         <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Taal: :taal', ['taal' => $fix->locale]) }}</p>
     @endif

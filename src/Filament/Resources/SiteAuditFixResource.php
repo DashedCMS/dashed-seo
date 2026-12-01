@@ -15,6 +15,8 @@ use Dashed\DashedCore\Classes\Sites;
 use Dashed\DashedSeo\SeoCheckRegistry;
 use Dashed\DashedSeo\SeoFixerRegistry;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Forms\Components\Textarea;
+use Filament\Tables\Columns\IconColumn;
 use Dashed\DashedSeo\Fixes\FixBatchTask;
 use Dashed\DashedSeo\Models\SiteAuditFix;
 use Filament\Tables\Filters\SelectFilter;
@@ -82,6 +84,16 @@ class SiteAuditFixResource extends Resource
                     ->label(__('Wat er verandert'))
                     ->wrap()
                     ->limit(120),
+                IconColumn::make('quality_notes')
+                    ->label(__('Kwaliteit'))
+                    ->state(fn (SiteAuditFix $record): bool => ! $record->hasQualityNotes())
+                    ->boolean()
+                    ->trueIcon('heroicon-o-check-circle')
+                    ->falseIcon('heroicon-o-exclamation-triangle')
+                    ->falseColor('warning')
+                    ->tooltip(fn (SiteAuditFix $record): ?string => $record->hasQualityNotes()
+                        ? implode(' ', (array) $record->quality_notes)
+                        : null),
                 TextColumn::make('status')
                     ->label(__('Status'))
                     ->badge()
@@ -138,7 +150,9 @@ class SiteAuditFixResource extends Resource
                     ->icon('heroicon-o-x-mark')
                     ->color('gray')
                     ->visible(fn (SiteAuditFix $record): bool => $record->status === SiteAuditFix::STATUS_PENDING)
-                    ->action(fn (SiteAuditFix $record) => $record->update(['status' => SiteAuditFix::STATUS_REJECTED])),
+                    ->schema([self::rejectionReasonField()])
+                    ->modalHeading(__('Voorstel afwijzen'))
+                    ->action(fn (SiteAuditFix $record, array $data) => $record->reject(auth()->id(), $data['reason'] ?? null)),
                 Action::make('terugdraaien')
                     ->label(__('Terugdraaien'))
                     ->icon('heroicon-o-arrow-uturn-left')
@@ -165,10 +179,25 @@ class SiteAuditFixResource extends Resource
                     ->label(__('Afwijzen'))
                     ->icon('heroicon-o-x-mark')
                     ->color('gray')
-                    ->action(fn (Collection $records) => $records
+                    ->schema([self::rejectionReasonField()])
+                    ->modalHeading(__('Voorstellen afwijzen'))
+                    ->action(fn (Collection $records, array $data) => $records
                         ->where('status', SiteAuditFix::STATUS_PENDING)
-                        ->each(fn (SiteAuditFix $record) => $record->update(['status' => SiteAuditFix::STATUS_REJECTED]))),
+                        ->each(fn (SiteAuditFix $record) => $record->reject(auth()->id(), $data['reason'] ?? null))),
             ]);
+    }
+
+    /**
+     * Optioneel, maar wel de moeite: de reden is waar later van te leren valt
+     * welke voorstellen niet werken.
+     */
+    protected static function rejectionReasonField(): Textarea
+    {
+        return Textarea::make('reason')
+            ->label(__('Reden (optioneel)'))
+            ->helperText(__('Bijvoorbeeld: past niet bij de toon, verkeerd zoekwoord, klopt inhoudelijk niet.'))
+            ->rows(2)
+            ->maxLength(1000);
     }
 
     /** @return array<string, string> */

@@ -140,13 +140,18 @@ class ProposeSiteAuditFixesJob implements ShouldQueue
                         'subject_type' => $subjectType,
                         'subject_id' => $subjectId,
                         'locale' => $proposal->locale,
-                        'mode' => $mode === FixSettings::MODE_AUTO
+                        // Een AI-tekst die na de herkansing nog meldingen
+                        // heeft gaat nooit vanzelf door, ook niet als de
+                        // controle op automatisch staat: dan kijkt eerst een
+                        // mens.
+                        'mode' => $mode === FixSettings::MODE_AUTO && $proposal->qualityNotes === []
                             ? SiteAuditFix::MODE_AUTO
                             : SiteAuditFix::MODE_SUGGESTION,
                         'status' => SiteAuditFix::STATUS_PENDING,
                         'summary' => $proposal->summary,
                         'before' => $proposal->before,
                         'after' => $proposal->after,
+                        'quality_notes' => $proposal->qualityNotes === [] ? null : array_values($proposal->qualityNotes),
                         'fingerprint' => $fingerprint,
                     ]);
 
